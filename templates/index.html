@@ -14,16 +14,16 @@
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
     </style>
 </head>
-<body class="bg-gray-50 text-gray-900 antialiased" x-data="{ open: false, activeProduct: {} }">
+<body class="bg-gray-50 text-gray-900 antialiased" x-data="searchApp()" x-init="performSearch()">
 
-    <nav class="bg-white border-b sticky top-0 z-40">
+    <nav class="bg-white border-b sticky top-0 z-40 shadow-sm">
         <div class="max-w-7xl mx-auto px-4 h-16 flex justify-between items-center">
             <div class="flex items-center gap-2">
                 <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xl">V</div>
                 <span class="text-xl font-bold tracking-tight">Valkey<span class="text-blue-600">Store</span></span>
             </div>
-            <div class="hidden sm:block text-xs text-gray-400 font-mono bg-gray-50 px-3 py-1 rounded-full border">
-                1.8M Records Index
+            <div class="hidden sm:block text-xs text-gray-400 font-mono bg-gray-50 px-3 py-1 rounded-full border border-gray-100">
+                Index: idx:products_full (1.8M Records)
             </div>
         </div>
     </nav>
@@ -32,117 +32,111 @@
         <div class="flex flex-col lg:flex-row gap-8">
             
             <aside class="w-full lg:w-64 flex-shrink-0">
-                <form action="/" method="GET" class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-6">
-                    <h3 class="font-bold text-lg border-b pb-2 text-gray-800">Search Filters</h3>
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-6 sticky top-24">
+                    <div class="flex justify-between items-center border-b pb-2">
+                        <h3 class="font-bold text-lg text-gray-800">Filters</h3>
+                        <button @click="resetFilters" class="text-[10px] font-bold text-red-400 uppercase hover:text-red-600 transition">Reset</button>
+                    </div>
                     
                     <div class="space-y-1">
-                        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Keywords</label>
-                        <input type="text" name="q" value="{{ request.args.get('q', '') }}" placeholder="Search titles..." 
-                               class="w-full border border-gray-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none transition">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Live Search</label>
+                        <input type="text" x-model.debounce.150ms="q" placeholder="Start typing..." 
+                               class="w-full border border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none transition bg-gray-50 font-medium">
                     </div>
 
                     <div class="space-y-1">
                         <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Brand</label>
-                        <select name="brand" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 bg-white outline-none focus:ring-2 focus:ring-blue-500 transition">
+                        <select x-model="brand" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 bg-white outline-none focus:ring-2 focus:ring-blue-500">
                             <option value="">All Brands</option>
-                            <option value="Nike" {% if request.args.get('brand') == 'Nike' %}selected{% endif %}>Nike</option>
-                            <option value="Adidas" {% if request.args.get('brand') == 'Adidas' %}selected{% endif %}>Adidas</option>
-                            <option value="Samsung" {% if request.args.get('brand') == 'Samsung' %}selected{% endif %}>Samsung</option>
+                            <option value="Nike">Nike</option>
+                            <option value="Adidas">Adidas</option>
+                            <option value="Samsung">Samsung</option>
                         </select>
                     </div>
 
                     <div class="space-y-1">
-                        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Price Range</label>
-                        <div class="flex items-center gap-2">
-                            <input type="number" name="min_p" value="{{ request.args.get('min_p', '') }}" placeholder="Min" class="w-full border border-gray-200 rounded-xl px-2 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500">
-                            <input type="number" name="max_p" value="{{ request.args.get('max_p', '') }}" placeholder="Max" class="w-full border border-gray-200 rounded-xl px-2 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500">
-                        </div>
+                        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Color</label>
+                        <select x-model="color" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 bg-white outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">All Colors</option>
+                            <option value="Black">Black</option>
+                            <option value="White">White</option>
+                            <option value="Red">Red</option>
+                            <option value="Blue">Blue</option>
+                        </select>
                     </div>
 
-                    <div class="pt-2">
-                        <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 transition shadow-lg shadow-blue-100">
-                            Apply Filters
-                        </button>
-                        
-                        <p class="mt-3 text-center text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center justify-center gap-1">
-                            <svg class="w-3 h-3 text-green-500" fill="currentColor" viewBox="0 0 20 20"><path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"></path></svg>
-                            Valkey Time: <span class="text-blue-600">{{ search_time }}ms</span>
-                        </p>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Locale</label>
+                        <select x-model="locale" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 bg-white outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">All Regions</option>
+                            <option value="en_US">English (US)</option>
+                            <option value="en_GB">English (UK)</option>
+                            <option value="es_ES">Spanish</option>
+                        </select>
                     </div>
-                </form>
+
+                    <div class="pt-4 border-t border-gray-50">
+                        <div class="flex justify-between text-[10px] font-bold text-gray-400 uppercase mb-2">
+                            <span>Valkey Latency</span>
+                            <span class="text-blue-600 font-mono" x-text="search_time + 'ms'"></span>
+                        </div>
+                        <div class="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden">
+                            <div class="bg-green-500 h-full transition-all duration-300" :style="'width: ' + Math.min((search_time/50)*100, 100) + '%'"></div>
+                        </div>
+                    </div>
+                </div>
             </aside>
 
             <section class="flex-1">
-                <div class="mb-6 flex justify-between items-center">
-                    <h2 class="text-2xl font-bold text-gray-800">{{ "{:,}".format(total) if total is defined else 0 }} <span class="text-gray-400 font-medium text-lg">Products</span></h2>
+                <div class="mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800">
+                        <span x-text="total.toLocaleString()"></span> 
+                        <span class="text-gray-400 font-medium text-lg">Results</span>
+                    </h2>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                    {% for p in products %}
-                    <div x-on:click="activeProduct = JSON.parse($el.querySelector('.product-data').textContent); open = true" 
-                         class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-xl hover:border-blue-400 transition-all duration-300 cursor-pointer group relative">
-                        
-                        <script class="product-data" type="application/json">{{ p | tojson | safe }}</script>
-                        
-                        <div class="aspect-square bg-gray-50 rounded-xl mb-4 flex items-center justify-center text-gray-300 group-hover:bg-blue-50 transition">
-                            <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" stroke-width="1.5"></path></svg>
+                    <template x-for="p in products" :key="p.id">
+                        <div @click="activeProduct = p; open = true" 
+                             class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-xl hover:border-blue-400 transition-all cursor-pointer group">
+                            
+                            <div class="aspect-square bg-gray-50 rounded-xl mb-4 flex items-center justify-center text-gray-300 group-hover:bg-blue-50 transition">
+                                <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" stroke-width="1.5"></path></svg>
+                            </div>
+                            
+                            <span class="text-[10px] font-bold uppercase tracking-widest text-blue-600 mb-1 block" x-text="p.product_brand"></span>
+                            <h3 class="font-bold text-gray-900 line-clamp-2 h-10 leading-tight group-hover:text-blue-700 transition" x-text="p.product_title"></h3>
+                            
+                            <div class="mt-5 pt-3 border-t border-gray-50 flex justify-between items-center">
+                                <span class="text-sm font-bold text-gray-400" x-text="p.product_color || ''"></span>
+                                <span class="text-[9px] font-bold bg-gray-100 text-gray-500 px-2 py-1 rounded uppercase" x-text="p.product_locale"></span>
+                            </div>
                         </div>
-                        
-                        <span class="text-[10px] font-bold uppercase tracking-widest text-blue-600 mb-1 block">{{ p.product_brand }}</span>
-                        <h3 class="font-bold text-gray-900 line-clamp-2 h-10 leading-tight group-hover:text-blue-700 transition">{{ p.product_title }}</h3>
-                        
-                        {% if p.price and p.price|float > 0 %}
-                        <div class="flex justify-between items-center mt-5 pt-3 border-t border-gray-50">
-                            <span class="text-xl font-black text-gray-900">${{ p.price }}</span>
-                            <span class="text-[9px] font-bold bg-gray-100 text-gray-500 px-2 py-1 rounded uppercase tracking-tighter">{{ p.product_locale }}</span>
-                        </div>
-                        {% else %}
-                        <div class="flex justify-end items-center mt-5 pt-3 border-t border-gray-50">
-                            <span class="text-[9px] font-bold bg-gray-100 text-gray-500 px-2 py-1 rounded uppercase tracking-tighter">{{ p.product_locale }}</span>
-                        </div>
-                        {% endif %}
-                    </div>
-                    {% endfor %}
+                    </template>
                 </div>
 
-                <div class="mt-12 flex items-center justify-center gap-4">
-                    {% if page > 1 %}
-                    <a href="{{ url_for('index', page=page-1, q=request.args.get('q',''), brand=request.args.get('brand',''), min_p=request.args.get('min_p',''), max_p=request.args.get('max_p','')) }}" 
-                       class="px-6 py-2 bg-white border border-gray-200 rounded-xl font-bold text-gray-600 hover:bg-gray-50 transition shadow-sm">
-                        Previous
-                    </a>
-                    {% endif %}
-                    
-                    <span class="text-sm font-bold text-gray-400 px-4">Page {{ page }}</span>
-
-                    {% if has_next %}
-                    <a href="{{ url_for('index', page=page+1, q=request.args.get('q',''), brand=request.args.get('brand',''), min_p=request.args.get('min_p',''), max_p=request.args.get('max_p','')) }}" 
-                       class="px-6 py-2 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition shadow-lg shadow-blue-100">
-                        Next Page
-                    </a>
-                    {% endif %}
+                <div class="mt-12 flex items-center justify-center gap-4" x-show="total > 18">
+                    <button @click="prevPage" :disabled="page === 1" class="px-6 py-2 bg-white border border-gray-200 rounded-xl font-bold text-gray-600 disabled:opacity-30 hover:bg-gray-50 transition shadow-sm">Previous</button>
+                    <span class="text-sm font-bold text-gray-400 px-4" x-text="'Page ' + page"></span>
+                    <button @click="nextPage" :disabled="!has_next" class="px-6 py-2 bg-blue-600 text-white rounded-xl font-bold disabled:opacity-30 hover:bg-blue-700 transition shadow-lg shadow-blue-100">Next Page</button>
                 </div>
             </section>
         </div>
 
         <template x-teleport="body">
             <div x-show="open" x-cloak class="fixed inset-0 z-[100] flex items-center justify-center p-4">
-                
                 <div class="fixed inset-0 bg-gray-900/90 backdrop-blur-sm" @click="open = false" x-show="open" x-transition.opacity></div>
                 
                 <div x-show="open" 
                      x-transition:enter="transition ease-out duration-300 transform"
-                     x-transition:enter-start="opacity-0 scale-95 translate-y-4"
-                     x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                     class="bg-white rounded-[2rem] max-w-4xl w-full max-h-[85vh] overflow-hidden relative shadow-2xl z-50 flex flex-col md:flex-row">
+                     x-transition:enter-start="opacity-0 scale-95"
+                     x-transition:enter-end="opacity-100 scale-100"
+                     class="bg-white rounded-[2rem] max-w-4xl w-full max-h-[85vh] overflow-hidden relative z-50 flex flex-col md:flex-row shadow-2xl">
                     
-                    <button @click="open = false" class="absolute top-6 right-6 z-50 bg-white/80 backdrop-blur rounded-full w-10 h-10 flex items-center justify-center text-gray-400 hover:text-gray-900 transition text-2xl font-bold">&times;</button>
+                    <button @click="open = false" class="absolute top-6 right-6 z-50 bg-white/80 rounded-full w-10 h-10 flex items-center justify-center text-gray-400 hover:text-gray-900 transition text-2xl font-bold">&times;</button>
                     
                     <div class="w-full md:w-1/2 bg-gray-50 p-12 flex items-center justify-center border-r border-gray-100">
-                        <div class="text-gray-300 flex flex-col items-center">
-                            <svg class="w-20 h-20 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" stroke-width="1.2"></path></svg>
-                            <span class="font-bold uppercase tracking-widest text-[10px]">Product Details</span>
-                        </div>
+                        <svg class="w-20 h-20 text-gray-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" stroke-width="1"></path></svg>
                     </div>
                     
                     <div class="w-full md:w-1/2 p-8 sm:p-12 overflow-y-auto text-left custom-scrollbar">
@@ -151,32 +145,56 @@
                             <span class="text-gray-300 font-black">/</span>
                             <span class="text-gray-500 text-xs font-bold uppercase" x-text="activeProduct.product_locale"></span>
                         </div>
-                        
-                        <h2 class="text-3xl font-extrabold text-gray-900 leading-tight mb-4" x-text="activeProduct.product_title"></h2>
-                        
-                        <div class="flex items-baseline gap-2 mb-8" x-show="activeProduct.price && parseFloat(activeProduct.price) > 0">
-                            <span class="text-4xl font-black text-gray-900" x-text="'$' + activeProduct.price"></span>
-                        </div>
-                        
-                        <div class="space-y-6">
-                            <div class="border-t border-gray-100 pt-6">
-                                <h4 class="text-xs font-black text-gray-400 uppercase mb-3 tracking-widest">Description</h4>
-                                <div class="text-gray-700 text-sm leading-relaxed" x-html="activeProduct.product_description"></div>
-                            </div>
-                            
-                            <div x-show="activeProduct.product_bullet_point" class="bg-blue-50 p-5 rounded-2xl border border-blue-100">
-                                <h4 class="text-xs font-black text-blue-800 uppercase mb-2 tracking-widest">Highlights</h4>
-                                <p class="text-xs text-blue-700 leading-relaxed italic" x-text="activeProduct.product_bullet_point"></p>
-                            </div>
-
-                            <button class="w-full bg-gray-900 text-white font-bold py-4 rounded-2xl hover:bg-blue-600 transition shadow-xl shadow-gray-100">
-                                Order Now
-                            </button>
+                        <h2 class="text-3xl font-extrabold text-gray-900 mb-6 leading-tight" x-text="activeProduct.product_title"></h2>
+                        <div class="border-t border-gray-100 pt-6">
+                            <h4 class="text-xs font-black text-gray-400 uppercase mb-4 tracking-widest">Description</h4>
+                            <div class="text-gray-700 text-sm leading-relaxed" x-html="activeProduct.product_description || 'No description available.'"></div>
                         </div>
                     </div>
                 </div>
             </div>
         </template>
     </main>
+
+    <script>
+        function searchApp() {
+            return {
+                q: '', brand: '', color: '', locale: '',
+                page: 1, total: 0, products: [], search_time: 0, has_next: false,
+                open: false, activeProduct: {},
+
+                init() {
+                    // Watch all filter inputs to trigger search immediately
+                    this.$watch('q', () => { this.page = 1; this.performSearch(); });
+                    this.$watch('brand', () => { this.page = 1; this.performSearch(); });
+                    this.$watch('color', () => { this.page = 1; this.performSearch(); });
+                    this.$watch('locale', () => { this.page = 1; this.performSearch(); });
+                },
+
+                async performSearch() {
+                    const params = new URLSearchParams({
+                        q: this.q, brand: this.brand, color: this.color, locale: this.locale, page: this.page
+                    });
+                    try {
+                        const res = await fetch(`/search?${params}`);
+                        const data = await res.json();
+                        this.products = data.products || [];
+                        this.total = data.total || 0;
+                        this.search_time = data.search_time || 0;
+                        this.has_next = data.has_next || false;
+                    } catch (e) {
+                        console.error("Search Fetch Error:", e);
+                    }
+                },
+
+                resetFilters() {
+                    this.q = ''; this.brand = ''; this.color = ''; this.locale = ''; this.page = 1;
+                    this.performSearch();
+                },
+                nextPage() { if(this.has_next) { this.page++; this.performSearch(); } },
+                prevPage() { if(this.page > 1) { this.page--; this.performSearch(); } }
+            }
+        }
+    </script>
 </body>
 </html>
