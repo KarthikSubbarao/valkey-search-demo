@@ -17,18 +17,16 @@ except Exception as e:
 
 @app.route('/')
 def index():
-    # 1. Capture Form Data from UI
+    # 1. Capture Form Data
     q = request.args.get('q', '').strip()
     brand = request.args.get('brand', '')
     min_p = request.args.get('min_p', '')
     max_p = request.args.get('max_p', '')
 
-    # 2. Build Query String (Valkey Search Syntax)
+    # 2. Build Query
     search_query = q if q else "*"
-    
     if brand:
         search_query += f" @product_brand:{{{brand}}}"
-    
     if min_p or max_p:
         p_min = min_p if min_p else "-inf"
         p_max = max_p if max_p else "+inf"
@@ -43,12 +41,9 @@ def index():
         
         if results:
             total = results[0]
-            # Parse flat list: [count, key1, [fields1], key2, [fields2]...]
             for i in range(1, len(results), 2):
                 doc_id = results[i]
                 fields_list = results[i+1]
-                
-                # Convert list to dict: { 'field_name': 'value' }
                 doc_dict = {fields_list[j]: fields_list[j+1] for j in range(0, len(fields_list), 2)}
                 doc_dict['id'] = doc_id
                 products.append(doc_dict)
